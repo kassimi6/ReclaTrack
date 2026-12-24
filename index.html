@@ -289,6 +289,16 @@ function persist(next){
   });
 }
 
+async function addFiles(fileList, attached){
+  for (let f of fileList){
+    f = await shrink(f);
+    if (f.size > 3 * 1024 * 1024){ toast(`${f.name} أكبر من 3MB`); return false; }
+    const data = await new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = no; rd.readAsDataURL(f); });
+    attached.push({ name:f.name, type:f.type, data:safeData(data) });
+  }
+  return true;
+}
+
 async function shrink(f){
   if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return f;
   const u = URL.createObjectURL(f);
@@ -376,6 +386,11 @@ function render(){
         <div class="hidden solve">
           <label>كيف تمت معالجة المشكل؟</label>
           <textarea>${esc(r.treatment)}</textarea>
+          <label>صور ووثائق مرفقة</label>
+          <input class="sfiles" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx,.xls,.xlsx">
+          <label>موقع الشكاية</label>
+          <div class="row"><input class="slat" placeholder="خط العرض (GPS)" value="${esc(r.lat)}"><input class="slng" placeholder="خط الطول (GPS)" value="${esc(r.lng)}"></div>
+          <div class="actions"><button type="button" class="secondary" data-act="sgps" data-id="${esc(r.id)}">تحديد موقعي GPS</button></div>
           <div class="actions">
             <button type="button" data-act="set" data-id="${esc(r.id)}" data-s="تمت المعالجة">تمت المعالجة</button>
             <button type="button" class="secondary" data-act="set" data-id="${esc(r.id)}" data-s="تمت المعالجة مؤقتاً">تمت المعالجة مؤقتاً</button>
@@ -399,7 +414,7 @@ function editRecord(id){
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-$("list").onclick = e => {
+$("list").onclick = async e => {
   const b = e.target.closest("[data-act]");
   if (!b) return;
   const { act, id, i } = b.dataset;
@@ -407,12 +422,29 @@ $("list").onclick = e => {
   if (!r) return;
 
   if (act === "solve") b.closest("article").querySelector(".solve").classList.toggle("hidden");
+  if (act === "sgps"){
+    const box = b.closest(".solve");
+    if (!navigator.geolocation) return toast("تحديد الموقع غير مدعوم");
+    navigator.geolocation.getCurrentPosition(
+      p => { box.querySelector(".slat").value = p.coords.latitude.toFixed(6); box.querySelector(".slng").value = p.coords.longitude.toFixed(6); toast("تم تحديد الموقع"); },
+      () => toast("تعذر تحديد الموقع؛ تحقق من GPS والأذونات"),
+      { enableHighAccuracy:true, timeout:15000 }
+    );
+  }
   if (act === "set"){
     const s = b.dataset.s;
     const t = b.closest(".solve").querySelector("textarea").value.trim();
     if (s !== "قيد المعالجة" && !t){ toast("اكتب طريقة معالجة المشكل"); return; }
-    persist(records.map(x => x.id === id ? { ...x, status:s, treatment:t, resolved:s === "قيد المعالجة" ? "" : nowLocal().slice(0,10) } : x))
-      .then(ok => { if (ok){ toast("تم تحديث الحالة"); if ($("editId").value === id) resetForm(false); } });
+    const box = b.closest(".solve");
+    if (box.dataset.busy) return;
+    box.dataset.busy = "1";
+    try{
+      const lat = box.querySelector(".slat").value.trim(), lng = box.querySelector(".slng").value.trim();
+      const added = [];
+      if (!await addFiles(box.querySelector(".sfiles").files, added)) return;
+      const ok = await persist(records.map(x => x.id === id ? { ...x, status:s, treatment:t, lat, lng, files:[...x.files, ...added], resolved:s === "قيد المعالجة" ? "" : nowLocal().slice(0,10) } : x));
+      if (ok){ toast("تم تحديث الحالة"); if ($("editId").value === id) resetForm(false); }
+    } finally { delete box.dataset.busy; }
   }
   if (act === "map") openMap(r.lat, r.lng);
   if (act === "edit") editRecord(id);
@@ -446,12 +478,7 @@ $("form").onsubmit = async e => {
     const id = $("editId").value || String(Date.now());
     const old = records.find(r => r.id === id);
     const attached = [...(old?.files || [])];
-    for (let f of $("files").files){
-      f = await shrink(f);
-      if (f.size > 3 * 1024 * 1024){ toast(`${f.name} أكبر من 3MB`); return; }
-      const data = await new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = no; rd.readAsDataURL(f); });
-      attached.push({ name:f.name, type:f.type, data:safeData(data) });
-    }
+    if (!await addFiles($("files").files, attached)) return;
     const status = $("editId").value ? $("status").value : "قيد المعالجة";
     const r = {
       id,
