@@ -99,14 +99,18 @@ button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:540px){.row{grid-template-columns:1fr}}
 
+#report{display:none}
 @media print{
-  header,.panel,.actions,.thumbs,.toast,.hint{display:none!important}
-  body{background:#fff}
-  .item{break-inside:avoid;box-shadow:none}
+  @page{size:A4 landscape;margin:10mm}
+  header,main,.toast{display:none!important}
+  body{background:#fff;color:#000}
+  #report{display:block}
+  #report table{width:100%;border-collapse:collapse;font-size:10px}
+  #report th,#report td{border:1px solid #666;padding:4px;text-align:right;vertical-align:top;overflow-wrap:anywhere}
+  #report th{background:#e8eff5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #report thead{display:table-header-group}
+  #report tr{break-inside:avoid}
 }
-header .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:880px;margin:10px auto 0}
-header .stat{background:rgba(255,255,255,.14);border:0;border-radius:10px;padding:6px 2px;margin:0;text-align:center;box-shadow:none}
-header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display:block;color:#dceaf5;font-size:10.5px}
 </style>
 </head>
 <body>
@@ -214,7 +218,13 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
       <label class="file-btn secondary">استرجاع JSON <input id="restore" type="file" accept=".json" hidden></label>
         </div>
   </section>
+  <section class="panel">
+    <button type="button" class="secondary" id="trashBtn">سلة المحذوفات (0)</button>
+    <div id="trash" class="hidden"></div>
+  </section>
 </main>
+
+<div id="report"></div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -254,7 +264,7 @@ function clean(list){
   return list.map((r, i) => {
     if (!r || typeof r !== "object") throw new Error("bad");
     const o = {};
-    ["id","owner","phone","meter","address","sector","status","subject","treatment","created","resolved","lat","lng"]
+    ["id","owner","phone","meter","address","sector","status","subject","treatment","created","resolved","lat","lng","deletedAt"]
       .forEach(k => o[k] = str(r[k]));
     if (o.status === "معالجة مؤقتة") o.status = "تمت المعالجة مؤقتاً";
     if (!["تمت المعالجة مؤقتاً","تمت المعالجة"].includes(o.status)) o.status = "قيد المعالجة";
@@ -380,15 +390,17 @@ function resetForm(scroll = true){
 const secKey = v => digits(v).replace(/[^0-9a-z\u0600-\u06ff]/gi, "").toLowerCase();
 function suggest(){
   const q = secKey($("filterSec").value);
-  const found = [...new Set(records.map(r => r.sector.trim()))].filter(x => q && secKey(x).startsWith(q) && secKey(x) !== q).sort().slice(0,8);
+  const found = [...new Set(active().map(r => r.sector.trim()))].filter(x => q && secKey(x).startsWith(q) && secKey(x) !== q).sort().slice(0,8);
   $("suggest").innerHTML = found.map(x => `<button type="button" class="secondary" dir="ltr">${esc(x)}</button>`).join("");
 }
+
+const active = () => records.filter(r => !r.deletedAt);
 
 function filtered(){
   const s = digits($("filterSector").value).trim().toLowerCase();
   const sec = secKey($("filterSec").value);
   const dt = $("filterDate").value;
-  return records
+  return active()
     .filter(r => (!sec || secKey(r.sector).startsWith(sec)) && (!s || ["sector","meter","phone","owner","address","subject","treatment"].some(k => digits(r[k]).toLowerCase().includes(s)))
       && (!filterStatus || r.status === filterStatus)
       && (!dt || r.created.slice(0,10) === dt))
@@ -402,10 +414,11 @@ function pillClass(st){
 }
 
 function render(){
-  $("total").textContent = records.length;
-  $("open").textContent = records.filter(r => r.status === "قيد المعالجة").length;
-  $("done").textContent = records.filter(r => r.status === "تمت المعالجة").length;
-  $("temp").textContent = records.filter(r => r.status === "تمت المعالجة مؤقتاً").length;
+  $("total").textContent = active().length;
+  renderTrash();
+  $("open").textContent = active().filter(r => r.status === "قيد المعالجة").length;
+  $("done").textContent = active().filter(r => r.status === "تمت المعالجة").length;
+  $("temp").textContent = active().filter(r => r.status === "تمت المعالجة مؤقتاً").length;
 
   const all = filtered();
   const query = [$("filterSector").value, $("filterSec").value, $("filterDate").value, filterStatus].join("|");
@@ -456,6 +469,27 @@ function render(){
   $("list").querySelectorAll("[data-fid]").forEach(el => getFile(el.dataset.fid).then(d => { if (d) el[el.tagName === "IMG" ? "src" : "href"] = d; }));
 }
 
+function renderTrash(){
+  const gone = records.filter(r => r.deletedAt);
+  $("trashBtn").textContent = `سلة المحذوفات (${gone.length})`;
+  $("trash").innerHTML = gone.map(r => `<div class="item"><b>${esc(r.subject)}</b><div class="meta"><bdi dir="ltr">${esc(r.sector)}</bdi> · ${esc(r.owner || "—")}<br>تاريخ الحذف: ${esc(r.deletedAt.replace("T"," "))}</div>
+    <div class="actions"><button type="button" data-t="restore" data-id="${esc(r.id)}">استرجاع</button><button type="button" class="danger" data-t="purge" data-id="${esc(r.id)}">حذف نهائي</button></div></div>`).join("") || `<p class="hint">السلة فارغة.</p>`;
+}
+$("trashBtn").onclick = () => $("trash").classList.toggle("hidden");
+$("trash").onclick = e => {
+  const b = e.target.closest("[data-t]"); if (!b) return;
+  const { t, id } = b.dataset;
+  if (t === "restore") persist(records.map(x => x.id === id ? { ...x, deletedAt:"" } : x)).then(ok => ok && toast("تم الاسترجاع"));
+  if (t === "purge" && confirm("حذف نهائي؟ لا يمكن التراجع.")) persist(records.filter(x => x.id !== id)).then(ok => ok && toast("تم الحذف النهائي"));
+};
+
+function buildReport(){
+  const list = filtered();
+  const heads = ["#","السيكتور","العداد","صاحب الشكاية","الهاتف","العنوان","الموضوع","الحالة","طريقة المعالجة","التسجيل","المعالجة"];
+  $("report").innerHTML = `<h2>تقرير الشكايات</h2><p>تاريخ التقرير: ${esc(nowLocal().slice(0,10))} — عدد الشكايات: ${list.length}</p><table><thead><tr>${heads.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${list.map((r,i) =>
+    `<tr>${[i + 1, r.sector, r.meter, r.owner, r.phone, r.address, r.subject, r.status, r.treatment, r.created.slice(0,10), r.resolved].map(v => `<td><bdi>${esc(v)}</bdi></td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
 const openMap = (a,b) => window.open(`https://www.openstreetmap.org/?mlat=${encodeURIComponent(a)}&mlon=${encodeURIComponent(b)}#map=17/${encodeURIComponent(a)}/${encodeURIComponent(b)}`, "_blank", "noopener");
 
 function editRecord(id){
@@ -504,8 +538,8 @@ $("list").onclick = async e => {
   }
   if (act === "map") openMap(r.lat, r.lng);
   if (act === "edit") editRecord(id);
-  if (act === "del" && confirm("حذف هذه الشكاية؟")){
-    persist(records.filter(x => x.id !== id)).then(ok => { if (ok){ toast("تم الحذف"); if ($("editId").value === id) resetForm(false); } });
+  if (act === "del" && confirm("نقل هذه الشكاية إلى سلة المحذوفات؟")){
+    persist(records.map(x => x.id === id ? { ...x, deletedAt:nowLocal() } : x)).then(ok => { if (ok){ toast("نُقلت إلى سلة المحذوفات"); if ($("editId").value === id) resetForm(false); } });
   }
   if (act === "unfile" && confirm("حذف هذا المرفق؟")){
     persist(records.map(x => x.id === id ? { ...x, files:x.files.filter((_,n) => n !== +i) } : x)).then(ok => ok && toast("تم حذف المرفق"));
@@ -589,8 +623,8 @@ $("csv").onclick = () => {
   download(new Blob([csv], { type:"text/csv;charset=utf-8" }), "complaints.csv");
   toast("تم تصدير CSV");
 };
-$("pdf").onclick = () => { limit = Infinity; render(); window.print(); };
-window.addEventListener("afterprint", () => { limit = 20; render(); });
+$("pdf").onclick = () => { buildReport(); window.print(); };
+window.addEventListener("beforeprint", buildReport);
 $("backup").onclick = async () => {
   try{
     const parts = ["["];
