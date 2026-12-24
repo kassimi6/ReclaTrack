@@ -127,6 +127,7 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
 </header>
 
 <main>
+  <div id="dbError" class="panel hidden" role="alert" style="border:2px solid #a83232;color:#a83232;font-weight:bold"></div>
   <section class="panel">
     <h2 id="formTitle">إضافة شكاية جديدة</h2>
     <form id="form">
@@ -158,6 +159,7 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
         <div><label for="created">تاريخ التسجيل</label><input id="created" type="datetime-local"></div>
         <div class="editOnly hidden"><label for="resolved">تاريخ المعالجة</label><input id="resolved" type="date"></div>
       </div>
+      <div class="editOnly hidden">
       <label>موقع الشكاية</label>
       <div class="row">
         <input id="lat" placeholder="خط العرض (GPS)" inputmode="decimal">
@@ -170,6 +172,7 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
       <label for="files">صور ووثائق مرفقة</label>
       <input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx,.xls,.xlsx">
       <p class="hint">الصور تُضغط تلقائياً قبل الحفظ. الحد الأقصى 3MB لكل ملف.</p>
+      </div>
       <div class="actions">
         <button type="submit">حفظ الشكاية</button>
         <button type="button" class="secondary" id="clearForm">إلغاء / مسح</button>
@@ -274,9 +277,10 @@ async function load(){
       if (!names.contains("rec")) o.result.createObjectStore("rec", { keyPath:"id" });
       if (!names.contains("files")) o.result.createObjectStore("files", { keyPath:"fid" });
     };
-    o.onblocked = () => toast("أغلق نوافذ التطبيق الأخرى ثم أعد فتحه");
+    o.onblocked = () => dbProblem("التطبيق مفتوح في صفحة أخرى بنسخة قديمة. أغلق جميع صفحاته ثم أعد فتحه.");
     idb = await req(o);
     idb.onversionchange = () => idb.close();
+    dbProblem("");
     records = await req(idb.transaction("rec").objectStore("rec").getAll());
     ready = true;
     const old = await req(idb.transaction("kv").objectStore("kv").get("records"));
@@ -287,18 +291,25 @@ async function load(){
       else localStorage.removeItem(DB);
     }
     navigator.storage?.persist?.();
-  } catch {
+  } catch (e) {
     ready = false;
-    toast("تعذر قراءة البيانات؛ تم إيقاف الحفظ لحماية السجل");
+    dbProblem(e?.name === "VersionError"
+      ? "هذه نسخة قديمة من التطبيق. ارفع آخر نسخة من الملفات."
+      : `تعذر فتح السجل؛ تم إيقاف الحفظ لحماية البيانات (${e?.name || "خطأ"}).`);
   }
   resetForm(false);
   render();
 }
 
 // Writes only what changed; photos live in their own store.
+function dbProblem(msg){
+  $("dbError").textContent = msg;
+  $("dbError").classList.toggle("hidden", !msg);
+}
+
 function persist(next, migrating){
   return new Promise(ok => {
-    if (!ready){ toast("الحفظ غير متاح حالياً"); return ok(false); }
+    if (!ready){ toast($("dbError").textContent || "جارٍ فتح السجل، انتظر قليلاً"); return ok(false); }
     const fail = () => { toast("تعذر الحفظ؛ قد تكون المساحة ممتلئة"); ok(false); };
     try{
       const t = idb.transaction(["kv","rec","files"], "readwrite");
