@@ -261,29 +261,68 @@ function clean(list){
   });
 }
 
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,10);
+let limit = 20, lastQuery = "";
+const getFile = fid => req(idb.transaction("files").objectStore("files").get(fid)).then(f => f ? f.data : "");
+
 async function load(){
   try{
-    const o = indexedDB.open(DB, 1);
-    o.onupgradeneeded = () => o.result.createObjectStore("kv");
+    const o = indexedDB.open(DB, 2);
+    o.onupgradeneeded = () => {
+      const names = o.result.objectStoreNames;
+      if (!names.contains("kv")) o.result.createObjectStore("kv");
+      if (!names.contains("rec")) o.result.createObjectStore("rec", { keyPath:"id" });
+      if (!names.contains("files")) o.result.createObjectStore("files", { keyPath:"fid" });
+    };
+    o.onblocked = () => toast("أغلق نوافذ التطبيق الأخرى ثم أعد فتحه");
     idb = await req(o);
-    const d = await req(idb.transaction("kv").objectStore("kv").get("records"));
-    records = clean(d || JSON.parse(localStorage.getItem(DB) || "[]"));
+    idb.onversionchange = () => idb.close();
+    records = await req(idb.transaction("rec").objectStore("rec").getAll());
     ready = true;
+    const old = await req(idb.transaction("kv").objectStore("kv").get("records"));
+    const legacy = old || (records.length ? null : JSON.parse(localStorage.getItem(DB) || "null"));
+    if (legacy){
+      const moved = clean(legacy), ids = new Set(moved.map(r => r.id));
+      if (!await persist([...records.filter(r => !ids.has(r.id)), ...moved], true)) ready = false;
+      else localStorage.removeItem(DB);
+    }
+    navigator.storage?.persist?.();
   } catch {
+    ready = false;
     toast("تعذر قراءة البيانات؛ تم إيقاف الحفظ لحماية السجل");
   }
   resetForm(false);
   render();
 }
 
-function persist(next){
+// Writes only what changed; photos live in their own store.
+function persist(next, migrating){
   return new Promise(ok => {
     if (!ready){ toast("الحفظ غير متاح حالياً"); return ok(false); }
     const fail = () => { toast("تعذر الحفظ؛ قد تكون المساحة ممتلئة"); ok(false); };
     try{
-      const t = idb.transaction("kv", "readwrite");
-      t.objectStore("kv").put(next, "records");
-      t.oncomplete = () => { records = next; render(); ok(true); };
+      const t = idb.transaction(["kv","rec","files"], "readwrite");
+      const rec = t.objectStore("rec"), files = t.objectStore("files");
+      const before = new Map(records.map(r => [r.id, r])), keep = new Set();
+      const result = next.map(r => {
+        if (before.get(r.id) === r){ r.files.forEach(f => keep.add(f.fid)); return r; }
+        const meta = r.files.map(f => {
+          const fid = f.data ? newId() : f.fid;
+          if (f.data) files.put({ fid, data:f.data });
+          keep.add(fid);
+          return { fid, name:f.name, type:f.type };
+        });
+        const saved = { ...r, files:meta };
+        rec.put(saved);
+        return saved;
+      });
+      const ids = new Set(next.map(r => r.id));
+      records.forEach(r => {
+        if (!ids.has(r.id)) rec.delete(r.id);
+        r.files.forEach(f => { if (!keep.has(f.fid)) files.delete(f.fid); });
+      });
+      if (migrating) t.objectStore("kv").delete("records");
+      t.oncomplete = () => { records = result; render(); ok(true); };
       t.onabort = fail;
     } catch { fail(); }
   });
@@ -357,11 +396,14 @@ function render(){
   $("done").textContent = records.filter(r => r.status === "تمت المعالجة").length;
   $("temp").textContent = records.filter(r => r.status === "تمت المعالجة مؤقتاً").length;
 
-  const list = filtered();
+  const all = filtered();
+  const query = [$("filterSector").value, $("filterSec").value, $("filterDate").value, filterStatus].join("|");
+  if (query !== lastQuery){ lastQuery = query; if (limit !== Infinity) limit = 20; }
+  const list = all.slice(0, limit);
   $("list").innerHTML = list.map(r => {
-    const imgs = r.files.filter(f => /^data:image\//i.test(f.data));
-    const filesHtml = r.files.map((f,i) => `<span class="file-chip"><a href="${esc(f.data)}" download="${esc(f.name)}">${esc(f.name)}</a><button type="button" class="secondary" data-act="unfile" data-id="${esc(r.id)}" data-i="${i}">×</button></span>`).join("");
-    const thumbsHtml = imgs.length ? `<div class="thumbs">${imgs.map(f => `<img class="thumb" src="${esc(f.data)}" alt="${esc(f.name)}" loading="lazy">`).join("")}</div>` : "";
+    const imgs = r.files.filter(f => /^image\//i.test(f.type));
+    const filesHtml = r.files.map((f,i) => `<span class="file-chip"><a data-fid="${esc(f.fid)}" download="${esc(f.name)}">${esc(f.name)}</a><button type="button" class="secondary" data-act="unfile" data-id="${esc(r.id)}" data-i="${i}">×</button></span>`).join("");
+    const thumbsHtml = imgs.length ? `<div class="thumbs">${imgs.map(f => `<img class="thumb" data-fid="${esc(f.fid)}" alt="${esc(f.name)}">`).join("")}</div>` : "";
     return `
       <article class="item">
         <div class="item-top">
@@ -399,6 +441,8 @@ function render(){
         </div>
       </article>`;
   }).join("") || `<p class="hint">لا توجد شكايات مطابقة.</p>`;
+  if (all.length > list.length) $("list").insertAdjacentHTML("beforeend", `<button type="button" id="more">عرض المزيد (${all.length - list.length})</button>`);
+  $("list").querySelectorAll("[data-fid]").forEach(el => getFile(el.dataset.fid).then(d => { if (d) el[el.tagName === "IMG" ? "src" : "href"] = d; }));
 }
 
 const openMap = (a,b) => window.open(`https://www.openstreetmap.org/?mlat=${encodeURIComponent(a)}&mlon=${encodeURIComponent(b)}#map=17/${encodeURIComponent(a)}/${encodeURIComponent(b)}`, "_blank", "noopener");
@@ -415,6 +459,7 @@ function editRecord(id){
 }
 
 $("list").onclick = async e => {
+  if (e.target.id === "more"){ limit += 20; render(); return; }
   const b = e.target.closest("[data-act]");
   if (!b) return;
   const { act, id, i } = b.dataset;
@@ -533,8 +578,25 @@ $("csv").onclick = () => {
   download(new Blob([csv], { type:"text/csv;charset=utf-8" }), "complaints.csv");
   toast("تم تصدير CSV");
 };
-$("pdf").onclick = () => window.print();
-$("backup").onclick = () => { download(new Blob([JSON.stringify(records, null, 2)], { type:"application/json" }), "complaints-backup.json"); toast("تم حفظ النسخة"); };
+$("pdf").onclick = () => { limit = Infinity; render(); window.print(); };
+window.addEventListener("afterprint", () => { limit = 20; render(); });
+$("backup").onclick = async () => {
+  try{
+    const parts = ["["];
+    for (const [n, r] of records.entries()){
+      const files = [];
+      for (const f of r.files){
+        const data = await getFile(f.fid);
+        if (!data) throw new Error("missing");
+        files.push({ name:f.name, type:f.type, data });
+      }
+      parts.push((n ? "," : "") + JSON.stringify({ ...r, files }));
+    }
+    parts.push("]");
+    download(new Blob(parts, { type:"application/json" }), "complaints-backup.json");
+    toast("تم حفظ النسخة");
+  } catch { toast("تعذر إنشاء النسخة الاحتياطية"); }
+};
 $("restore").onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   const rd = new FileReader();
