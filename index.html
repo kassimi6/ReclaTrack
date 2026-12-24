@@ -120,9 +120,9 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
   </div>
 <div class="stats">
   <div class="stat"><b id="total">0</b><span>المجموع</span></div>
-  <div class="stat"><b id="open">0</b><span>قيد الإنجاز</span></div>
-  <div class="stat"><b id="done">0</b><span>منجزة</span></div>
-  <div class="stat"><b id="temp">0</b><span>منجزة مؤقتاً</span></div>
+  <div class="stat"><b id="open">0</b><span>قيد المعالجة</span></div>
+  <div class="stat"><b id="done">0</b><span>تمت المعالجة</span></div>
+  <div class="stat"><b id="temp">0</b><span>تمت المعالجة مؤقتاً</span></div>
 </div>
 </header>
 
@@ -151,7 +151,7 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
       <label for="subject">موضوع الشكاية *</label>
       <input id="subject" required placeholder="موضوع مختصر">
       <div class="editOnly hidden">
-        <label for="treatment">كيفاش تحل المشكل؟</label>
+        <label for="treatment">كيف تمت معالجة المشكل؟</label>
         <textarea id="treatment" placeholder="ما الذي تم القيام به؟"></textarea>
       </div>
       <div class="row">
@@ -172,7 +172,7 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
       <p class="hint">الصور تُضغط تلقائياً قبل الحفظ. الحد الأقصى 3MB لكل ملف.</p>
       <div class="actions">
         <button type="submit">حفظ الشكاية</button>
-        <button type="button" class="secondary" id="clearForm">إلغاء / تفريغ</button>
+        <button type="button" class="secondary" id="clearForm">إلغاء / مسح</button>
       </div>
     </form>
   </section>
@@ -188,11 +188,11 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
     <div class="chips" id="statusChips">
       <button type="button" class="chip active" data-status="">الكل</button>
       <button type="button" class="chip" data-status="قيد المعالجة">قيد المعالجة</button>
-      <button type="button" class="chip" data-status="تمت المعالجة مؤقتاً">مؤقتة</button>
-      <button type="button" class="chip" data-status="تمت المعالجة">منجزة</button>
+      <button type="button" class="chip" data-status="تمت المعالجة مؤقتاً">تمت المعالجة مؤقتاً</button>
+      <button type="button" class="chip" data-status="تمت المعالجة">تمت المعالجة</button>
     </div>
     <div class="actions">
-      <button type="button" class="secondary" id="clearFilters">تفريغ الفلاتر</button>
+      <button type="button" class="secondary" id="clearFilters">مسح البحث</button>
     </div>
   </section>
 
@@ -203,7 +203,7 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
 
   <section class="panel">
     <h2>التقارير</h2>
-    <p class="hint">Excel و PDF كيتبعو نتيجة البحث.</p>
+    <p class="hint">تقتصر تقارير Excel وPDF على نتائج البحث.</p>
     <div class="actions">
       <button type="button" id="csv">تصدير CSV</button>
       <button type="button" class="secondary" id="pdf">طباعة / PDF</button>
@@ -237,7 +237,7 @@ function toast(msg){
 
 function updateNet(){
   const on = navigator.onLine;
-  $("netStatus").textContent = on ? "متصل" : "أوفلاين";
+  $("netStatus").textContent = on ? "متصل" : "غير متصل";
   $("netStatus").style.background = on ? "rgba(255,255,255,.16)" : "rgba(168,50,50,.75)";
 }
 window.addEventListener("online", updateNet);
@@ -363,7 +363,7 @@ function render(){
           صاحب الشكاية: ${esc(r.owner || "—")} · الهاتف: ${r.phone ? `<a href="tel:${esc(r.phone)}" dir="ltr">${esc(r.phone)}</a>` : "—"}<br>
           العنوان: ${esc(r.address || "—")}<br>
           التسجيل: ${esc(r.created.replace("T"," ") || "—")} · المعالجة: ${esc(r.resolved || "—")}<br>
-          طريقة الحل: ${esc(r.treatment || "—")}
+          طريقة المعالجة: ${esc(r.treatment || "—")}
           ${r.files.length ? `<br>المرفقات: ${filesHtml}` : ""}
         </div>
         ${thumbsHtml}
@@ -374,11 +374,11 @@ function render(){
           <button type="button" class="danger" data-act="del" data-id="${esc(r.id)}">حذف</button>
         </div>
         <div class="hidden solve">
-          <label>كيفاش تحل المشكل؟</label>
+          <label>كيف تمت معالجة المشكل؟</label>
           <textarea>${esc(r.treatment)}</textarea>
           <div class="actions">
             <button type="button" data-act="set" data-id="${esc(r.id)}" data-s="تمت المعالجة">تمت المعالجة</button>
-            <button type="button" class="secondary" data-act="set" data-id="${esc(r.id)}" data-s="تمت المعالجة مؤقتاً">مؤقتة</button>
+            <button type="button" class="secondary" data-act="set" data-id="${esc(r.id)}" data-s="تمت المعالجة مؤقتاً">تمت المعالجة مؤقتاً</button>
             <button type="button" class="secondary" data-act="set" data-id="${esc(r.id)}" data-s="قيد المعالجة">قيد المعالجة</button>
           </div>
         </div>
@@ -410,7 +410,7 @@ $("list").onclick = e => {
   if (act === "set"){
     const s = b.dataset.s;
     const t = b.closest(".solve").querySelector("textarea").value.trim();
-    if (s !== "قيد المعالجة" && !t){ toast("اكتب كيفاش تحل المشكل"); return; }
+    if (s !== "قيد المعالجة" && !t){ toast("اكتب طريقة معالجة المشكل"); return; }
     persist(records.map(x => x.id === id ? { ...x, status:s, treatment:t, resolved:s === "قيد المعالجة" ? "" : nowLocal().slice(0,10) } : x))
       .then(ok => { if (ok){ toast("تم تحديث الحالة"); if ($("editId").value === id) resetForm(false); } });
   }
@@ -500,7 +500,7 @@ function download(blob, name){
 }
 
 $("csv").onclick = () => {
-  const cols = ["رقم","صاحب الشكاية","الهاتف","العداد","العنوان","السيكتور","الموضوع","الحالة","طريقة الحل","التسجيل","المعالجة","Lat","Lng"];
+  const cols = ["رقم","صاحب الشكاية","الهاتف","العداد","العنوان","السيكتور","الموضوع","الحالة","طريقة المعالجة","التسجيل","المعالجة","Lat","Lng"];
   const rows = filtered().map(r => [r.id,r.owner,r.phone&&"\t"+r.phone,r.meter&&"\t"+r.meter,r.address,r.sector,r.subject,r.status,r.treatment,r.created,r.resolved,r.lat,r.lng]);
   const csv = "\ufeff" + [cols, ...rows].map(row => row.map(v => `"${str(v).replace(/^(?=[=+\-@])(?!-?\d+(\.\d+)?$)/,"'").replace(/"/g,'""')}"`).join(";")).join("\r\n");
   download(new Blob([csv], { type:"text/csv;charset=utf-8" }), "complaints.csv");
