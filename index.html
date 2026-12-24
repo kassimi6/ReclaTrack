@@ -100,7 +100,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:540px){.row{grid-template-columns:1fr}}
 
 @media print{
-  header,.panel:first-of-type,.panel:nth-of-type(2),.actions,.thumbs,.toast,.hint{display:none!important}
+  header,.panel,.actions,.thumbs,.toast,.hint{display:none!important}
   body{background:#fff}
   .item{break-inside:avoid;box-shadow:none}
 }
@@ -178,7 +178,9 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
   </section>
 
   <section class="panel">
-    <h2>البحث والتقارير</h2>
+    <h2>البحث</h2>
+    <label for="filterSec">السيكتور</label><input id="filterSec" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="113/590/08">
+    <div id="suggest" class="actions"></div>
     <div class="row">
       <div><label for="filterSector">بحث بكلمة أو رقم</label><input id="filterSector" placeholder="سيكتور، عداد، هاتف، اسم..."></div>
       <div><label for="filterDate">تاريخ التسجيل</label><input id="filterDate" type="date"></div>
@@ -191,16 +193,23 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
     </div>
     <div class="actions">
       <button type="button" class="secondary" id="clearFilters">تفريغ الفلاتر</button>
-      <button type="button" id="csv">تصدير CSV</button>
-      <button type="button" class="secondary" id="pdf">طباعة / PDF</button>
-      <button type="button" class="secondary" id="backup">نسخة JSON</button>
-      <label class="file-btn secondary">استرجاع JSON <input id="restore" type="file" accept=".json" hidden></label>
     </div>
   </section>
 
   <section>
     <h2>قائمة الشكايات</h2>
     <div id="list"></div>
+  </section>
+
+  <section class="panel">
+    <h2>التقارير</h2>
+    <p class="hint">Excel و PDF كيتبعو نتيجة البحث.</p>
+    <div class="actions">
+      <button type="button" id="csv">تصدير CSV</button>
+      <button type="button" class="secondary" id="pdf">طباعة / PDF</button>
+      <button type="button" class="secondary" id="backup">نسخة JSON</button>
+      <label class="file-btn secondary">استرجاع JSON <input id="restore" type="file" accept=".json" hidden></label>
+        </div>
   </section>
 </main>
 
@@ -308,11 +317,19 @@ function resetForm(scroll = true){
   if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+const secKey = v => digits(v).replace(/[^0-9a-z\u0600-\u06ff]/gi, "").toLowerCase();
+function suggest(){
+  const q = secKey($("filterSec").value);
+  const found = [...new Set(records.map(r => r.sector.trim()))].filter(x => q && secKey(x).startsWith(q) && secKey(x) !== q).sort().slice(0,8);
+  $("suggest").innerHTML = found.map(x => `<button type="button" class="secondary" dir="ltr">${esc(x)}</button>`).join("");
+}
+
 function filtered(){
   const s = digits($("filterSector").value).trim().toLowerCase();
+  const sec = secKey($("filterSec").value);
   const dt = $("filterDate").value;
   return records
-    .filter(r => (!s || ["sector","meter","phone","owner","address","subject","treatment"].some(k => digits(r[k]).toLowerCase().includes(s)))
+    .filter(r => (!sec || secKey(r.sector).startsWith(sec)) && (!s || ["sector","meter","phone","owner","address","subject","treatment"].some(k => digits(r[k]).toLowerCase().includes(s)))
       && (!filterStatus || r.status === filterStatus)
       && (!dt || r.created.slice(0,10) === dt))
     .sort((a,b) => b.created.localeCompare(a.created));
@@ -460,6 +477,8 @@ $("form").onsubmit = async e => {
 $("clearForm").onclick = () => resetForm(true);
 $("filterSector").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 120); };
 $("filterDate").oninput = render;
+$("filterSec").oninput = () => { suggest(); render(); };
+$("suggest").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("filterSec").value = b.textContent; suggest(); render(); };
 $("statusChips").onclick = e => {
   const c = e.target.closest(".chip");
   if (!c) return;
@@ -468,7 +487,7 @@ $("statusChips").onclick = e => {
   render();
 };
 $("clearFilters").onclick = () => {
-  $("filterSector").value = ""; $("filterDate").value = ""; filterStatus = "";
+  $("filterSector").value = ""; $("filterDate").value = ""; $("filterSec").value = ""; suggest(); filterStatus = "";
   document.querySelectorAll(".chip").forEach((x,i) => x.classList.toggle("active", i === 0));
   render();
 };
