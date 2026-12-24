@@ -1,137 +1,505 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#123b5d"><title>سجل الشكايات</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123b5d">
+<title>سجل الشكايات</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--navy:#123b5d;--blue:#1769aa;--bg:#f3f6f9;--line:#dce4eb}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,sans-serif;color:#172b3a}
-header{background:var(--navy);color:white;padding:20px 16px}header h1{margin:0 0 6px;font-size:22px}header p{margin:0;color:#d9e7f2;font-size:13px}
-main{max-width:850px;margin:auto;padding:14px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
-.stat,.panel{background:white;border:1px solid var(--line);border-radius:13px;padding:13px;margin-bottom:12px}
-.stat b{font-size:24px;display:block;color:var(--navy)}.stat span{font-size:12px;color:#5c6d7b}
-h2{font-size:17px;margin:3px 0 12px}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-label{display:block;font-size:13px;font-weight:bold;margin:10px 0 5px}
-input,select,textarea{width:100%;padding:11px;border:1px solid #cbd6df;border-radius:9px;background:#fff;font:inherit;font-size:14px}
-textarea{min-height:85px;resize:vertical}
-button{border:0;border-radius:9px;padding:11px 14px;background:var(--blue);color:white;font-weight:bold;font-size:14px;margin:5px 3px 0 0}
-button.secondary{background:#e8eff5;color:var(--navy)}button.danger{background:#a83232}
-.actions{display:flex;flex-wrap:wrap;gap:5px}.item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px;margin:9px 0}
-.item h3{margin:0 0 7px;font-size:16px}.meta{font-size:12px;color:#5c6d7b;line-height:1.8}
-.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#e8eff5;font-size:11px}
-.hidden{display:none}.hint{font-size:12px;color:#607180;line-height:1.6}
-@media(max-width:520px){.row{grid-template-columns:1fr}}
-</style></head>
-<body>
-<header><h1>سجل الشكايات</h1><p>تسجيل وتتبع ومعالجة الشكايات — حفظ محلي على هذا الهاتف</p></header>
-<main>
-<div class="stats">
- <div class="stat"><b id="total">0</b><span>مجموع الشكايات</span></div>
- <div class="stat"><b id="open">0</b><span>قيد المعالجة / مؤقتة</span></div>
- <div class="stat"><b id="done">0</b><span>تمت المعالجة</span></div>
- <div class="stat"><b id="sectors">0</b><span>عدد السيكتورات</span></div>
-</div>
-<section class="panel">
-<h2 id="formTitle">إضافة شكاية جديدة</h2>
-<form id="form">
-<input type="hidden" id="editId">
-<div class="row">
-<div><label>السيكتور *</label><input id="sector" required placeholder="مثال: 113/590/08" dir="ltr"></div>
-<div class="hidden"><label>الحالة</label><select id="status"><option>قيد المعالجة</option><option>تمت المعالجة مؤقتاً</option><option>تمت المعالجة</option></select></div>
-</div>
-<div class="row">
-<div><label>اسم صاحب الشكاية</label><input id="owner"></div>
-<div><label>رقم الهاتف</label><input id="phone" type="tel" dir="ltr"></div>
-<div><label>رقم العداد</label><input id="meter" dir="ltr" placeholder="مثال: 890"></div>
-<div><label>عنوان صاحب الشكاية</label><input id="address"></div>
-</div>
-<label>موضوع الشكاية *</label><input id="subject" required placeholder="موضوع مختصر">
-<textarea class="hidden" id="treatment" placeholder="ما الذي تم القيام به؟"></textarea>
-<div class="row">
-<div><label>تاريخ التسجيل</label><input id="created" type="datetime-local"></div>
-<div class="hidden"><label>تاريخ المعالجة</label><input id="resolved" type="date"></div>
-</div>
-<label>موقع الشكاية</label>
-<div class="row"><input id="lat" placeholder="خط العرض (GPS)"><input id="lng" placeholder="خط الطول (GPS)"></div>
-<div class="actions"><button type="button" class="secondary" id="gps">تحديد موقعي GPS</button><button type="button" class="secondary" id="map">فتح الموقع على الخريطة</button></div>
-<label>صور ووثائق مرفقة</label><input id="files" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx">
-<p class="hint">المرفقات تحفظ داخل بيانات التطبيق. تجنب الملفات الكبيرة جداً. السماح بالموقع يتطلب تفعيل GPS ومنح إذن المتصفح.</p>
-<div class="actions"><button type="submit">حفظ الشكاية</button><button type="button" class="secondary" id="clearForm">إلغاء / تفريغ</button></div>
-</form></section>
-<section class="panel">
-<h2>البحث والتقارير</h2>
-<div class="row">
-<div><label>بحث بكلمة أو رقم</label><input id="filterSector" placeholder="سيكتور، عداد، هاتف، اسم..."></div>
-<div><label>الحالة</label><select id="filterStatus"><option value="">جميع الحالات</option><option>قيد المعالجة</option><option>تمت المعالجة مؤقتاً</option><option>تمت المعالجة</option></select></div>
-</div>
-<label>تاريخ التسجيل</label><input id="filterDate" type="date">
-<div class="actions"><button type="button" class="secondary" id="clearDate">كل التواريخ</button></div>
-<div class="actions">
-<button id="csv">تصدير Excel (CSV)</button><button id="pdf" class="secondary">طباعة / حفظ PDF</button>
-<button id="backup" class="secondary">نسخة احتياطية JSON</button>
-<label class="secondary" style="display:inline-block;padding:10px;border-radius:9px;margin:5px 0">استرجاع نسخة <input id="restore" type="file" accept=".json" style="display:none"></label>
-</div>
-<p class="hint">ملف CSV يفتح في Excel. لحفظ PDF اختر «طباعة» ثم «Save as PDF» من الهاتف.</p>
-</section>
-<section><h2>قائمة الشكايات</h2><div id="list"></div></section>
-<p class="hint">نسخة أولية تجريبية. البيانات محفوظة في مساحة تخزين المتصفح/التطبيق على هذا الجهاز فقط. لا تحذف بيانات التطبيق قبل تصدير نسخة احتياطية.</p>
-</main>
-<script>
-const DB='complaints_local_v1'; let records=[];
-const $=id=>document.getElementById(id);
-const nowLocal=()=>{let d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
-let idb,ready=false;
-const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-const str=v=>v==null?'':String(v);
-function clean(list){if(!Array.isArray(list))throw 0;return list.map((r,i)=>{if(!r||typeof r!=='object')throw 0;let o={};['id','owner','phone','meter','address','sector','status','subject','treatment','created','resolved','lat','lng'].forEach(k=>o[k]=str(r[k]));if(!['تمت المعالجة مؤقتاً','تمت المعالجة'].includes(o.status))o.status='قيد المعالجة';if(str(r.status)==='معالجة مؤقتة')o.status='تمت المعالجة مؤقتاً';o.id=o.id||Date.now()+'-'+i;o.files=(Array.isArray(r.files)?r.files:[]).filter(f=>f&&str(f.data).startsWith('data:'));return o})}
-async function load(){try{let o=indexedDB.open(DB,1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');idb=await req(o);
-let d=await req(idb.transaction('kv').objectStore('kv').get('records'));
-records=clean(d||JSON.parse(localStorage.getItem(DB)||'[]'));ready=true}catch(e){alert('تعذر قراءة البيانات. تم إيقاف الحفظ لحماية البيانات القديمة.')}render()}
-function persist(next){return new Promise(ok=>{if(!ready){alert('الحفظ غير متاح حالياً');return ok(false)}
-const fail=()=>{alert('تعذر الحفظ. قد تكون مساحة التخزين ممتلئة.');ok(false)};
-try{let t=idb.transaction('kv','readwrite');t.objectStore('kv').put(next,'records');t.oncomplete=()=>{records=next;render();ok(true)};t.onabort=fail}catch(e){fail()}})}
-async function shrink(f){if(!/^image\/(jpeg|png|webp)$/.test(f.type))return f;const u=URL.createObjectURL(f);
-try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
-const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.75));return b&&b.size<f.size?new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f}catch(e){return f}finally{URL.revokeObjectURL(u)}}
-function reset(){ $('form').reset();$('editId').value='';$('created').value=nowLocal();$('formTitle').textContent='إضافة شكاية جديدة';}
-const digits=v=>String(v||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-function filtered(){let s=$('filterSector').value.trim().toLowerCase(),st=$('filterStatus').value,dt=$('filterDate').value;return records.filter(r=>(!s||['sector','meter','phone','owner','address','subject','treatment'].some(k=>digits(r[k]).toLowerCase().includes(digits(s))))&&(!st||r.status===st)&&(!dt||r.created.slice(0,10)===dt)).sort((a,b)=>b.created.localeCompare(a.created))}
-function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function render(){
- $('total').textContent=records.length;$('open').textContent=records.filter(r=>r.status!=='تمت المعالجة').length;
- $('done').textContent=records.filter(r=>r.status==='تمت المعالجة').length;$('sectors').textContent=new Set(records.map(r=>r.sector.trim().toLowerCase())).size;
- $('list').innerHTML=filtered().map(r=>`<article class="item"><h3>${esc(r.subject)} <span class="pill">${esc(r.status)}</span></h3>
- <div class="meta">السيكتور: <bdi dir="ltr">${esc(r.sector)}</bdi><br>رقم العداد: ${esc(r.meter||'—')}<br>صاحب الشكاية: ${esc(r.owner||'—')}<br>الهاتف: ${r.phone?`<a href="tel:${esc(r.phone)}" dir="ltr">${esc(r.phone)}</a>`:'—'}<br>العنوان: ${esc(r.address||'—')}<br>التسجيل: ${esc(r.created.replace('T',' '))}<br>المعالجة: ${esc(r.resolved||'—')}<br>طريقة الحل: ${esc(r.treatment||'—')}<br>المرفقات: ${r.files.map((f,i)=>`<br><a href="${esc(f.data)}" download="${esc(f.name)}">${esc(f.name)}</a> <button class="secondary" data-act="unfile" data-id="${esc(r.id)}" data-i="${i}">×</button>`).join('')||'—'}</div>
- <div class="actions">${r.lat&&r.lng?`<button class="secondary" data-act="map" data-id="${esc(r.id)}">عرض الموقع</button>`:''}
- <button data-act="solve" data-id="${esc(r.id)}">معالجة الشكاية</button><button class="secondary" data-act="edit" data-id="${esc(r.id)}">تعديل</button><button class="danger" data-act="del" data-id="${esc(r.id)}">حذف</button></div>
- <div class="hidden solve"><label>كيفاش تحل المشكل؟</label><textarea>${esc(r.treatment)}</textarea>
- <button data-act="set" data-id="${esc(r.id)}" data-s="تمت المعالجة">تمت المعالجة</button><button class="secondary" data-act="set" data-id="${esc(r.id)}" data-s="تمت المعالجة مؤقتاً">تمت المعالجة مؤقتاً</button><button class="secondary" data-act="set" data-id="${esc(r.id)}" data-s="قيد المعالجة">رجوع لقيد المعالجة</button></div></article>`).join('')||'<p class="hint">لا توجد شكايات مطابقة للبحث.</p>';
+:root{
+  --navy:#123b5d;--blue:#1769aa;--blue-d:#0f4f82;
+  --bg:#f2f5f8;--card:#ffffff;--line:#dde5ed;--text:#152634;--muted:#5c6f7f;
+  --ok:#1b7a4b;--warn:#a8640b;--bad:#a83232;--radius:14px;
 }
-const openMap=(a,b)=>window.open(`https://www.openstreetmap.org/?mlat=${encodeURIComponent(a)}&mlon=${encodeURIComponent(b)}#map=17/${encodeURIComponent(a)}/${encodeURIComponent(b)}`,'_blank');
-const editRecord=id=>{let r=records.find(x=>x.id===id);if(!r)return;['owner','phone','meter','address','sector','status','subject','treatment','created','resolved','lat','lng'].forEach(k=>$(k).value=r[k]||'');$('files').value='';$('editId').value=id;$('formTitle').textContent='تعديل الشكاية';window.scrollTo({top:0,behavior:'smooth'})};
-$('list').onclick=e=>{let b=e.target.closest('[data-act]');if(!b)return;let {act,id,i}=b.dataset,r=records.find(x=>x.id===id);if(!r)return;
-if(act==='solve')b.closest('article').querySelector('.solve').classList.toggle('hidden');
-if(act==='set'){const s=b.dataset.s,t=b.closest('.solve').querySelector('textarea').value.trim();
-if(s!=='قيد المعالجة'&&!t){alert('اكتب كيفاش تحل المشكل');return}
-persist(records.map(x=>x.id===id?{...x,status:s,treatment:t,resolved:s==='قيد المعالجة'?'':nowLocal().slice(0,10)}:x)).then(ok=>{if(ok&&$('editId').value===id)reset()})}
-if(act==='map')openMap(r.lat,r.lng);
-if(act==='edit')editRecord(id);
-if(act==='del'&&confirm('هل تريد حذف هذه الشكاية؟'))persist(records.filter(x=>x.id!==id)).then(ok=>{if(ok&&$('editId').value===id)reset()});
-if(act==='unfile'&&confirm('حذف هذا المرفق؟'))persist(records.map(x=>x.id===id?{...x,files:x.files.filter((_,n)=>n!==+i)}:x))};
-$('gps').onclick=()=>{if(!navigator.geolocation){alert('تحديد الموقع غير مدعوم');return}navigator.geolocation.getCurrentPosition(p=>{$('lat').value=p.coords.latitude;$('lng').value=p.coords.longitude},e=>alert('تعذر تحديد الموقع. تحقق من GPS والأذونات.'),{enableHighAccuracy:true,timeout:15000})};
-$('map').onclick=()=>{let a=$('lat').value,b=$('lng').value;if(a&&b)openMap(a,b);else alert('حدد الموقع أولاً باستعمال GPS أو أدخل الإحداثيات')};
-$('form').onsubmit=async e=>{e.preventDefault();let btn=e.submitter;if(btn.disabled)return;btn.disabled=true;try{let id=$('editId').value||String(Date.now()),old=records.find(r=>r.id===id);
-let attached=[...(old?.files||[])];for(let f of $('files').files){f=await shrink(f);if(f.size>3*1024*1024){alert('الملف '+f.name+' أكبر من 3MB. اختر ملفاً أصغر.');return}attached.push({name:f.name,type:f.type,data:await new Promise((ok,no)=>{let rd=new FileReader();rd.onload=()=>ok(rd.result);rd.onerror=no;rd.readAsDataURL(f)})})}
-let r={id,sector:$('sector').value.trim(),owner:$('owner').value.trim(),phone:$('phone').value.trim(),meter:$('meter').value.trim(),address:$('address').value.trim(),status:$('status').value,subject:$('subject').value.trim(),treatment:$('treatment').value,created:$('created').value||nowLocal(),resolved:$('resolved').value||($('status').value==='تمت المعالجة'?nowLocal().slice(0,10):''),lat:$('lat').value,lng:$('lng').value,files:attached};
-if(await persist([...records.filter(x=>x.id!==id),r]))reset()}finally{btn.disabled=false}};
-$('clearForm').onclick=reset;$('filterSector').oninput=render;$('filterStatus').onchange=render;$('filterDate').onchange=$('filterDate').oninput=render;$('clearDate').onclick=()=>{$('filterDate').value='';render()};
-$('csv').onclick=()=>{let rows=[['رقم','اسم صاحب الشكاية','الهاتف','رقم العداد','العنوان','السيكتور','الموضوع','الحالة','طريقة الحل','تاريخ التسجيل','تاريخ المعالجة','Latitude','Longitude'],...filtered().map(r=>[r.id,r.owner,r.phone&&'\t'+r.phone,r.meter&&'\t'+r.meter,r.address,r.sector,r.subject,r.status,r.treatment,r.created,r.resolved,r.lat,r.lng])];let csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v||'').replace(/^(?=[=+\-@])(?!-?\d+(\.\d+)?$)/,"'").replace(/"/g,'""')+'"').join(';')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'complaints.csv')};
-$('pdf').onclick=()=>{let data=filtered();let w=window.open('','_blank');if(!w){alert('اسمح بالنوافذ المنبثقة ثم أعد المحاولة');return}w.document.write('<html dir="rtl"><meta charset="utf-8"><title>تقرير الشكايات</title><style>body{font-family:Arial;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #888;padding:7px;font-size:12px}</style><h2>تقرير الشكايات</h2><table><tr><th>السيكتور</th><th>العداد</th><th>صاحب الشكاية</th><th>الهاتف</th><th>العنوان</th><th>الموضوع</th><th>الحالة</th><th>تاريخ التسجيل</th><th>طريقة الحل</th></tr>'+data.map(r=>`<tr><td dir="ltr">${esc(r.sector)}</td><td>${esc(r.meter)}</td><td>${esc(r.owner)}</td><td dir="ltr">${esc(r.phone)}</td><td>${esc(r.address)}</td><td>${esc(r.subject)}</td><td>${esc(r.status)}</td><td>${esc(r.created)}</td><td>${esc(r.treatment)}</td></tr>`).join('')+'</table><script>window.onload=()=>window.print()<\/script></html>');w.document.close()};
-function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$('backup').onclick=()=>download(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}),'complaints-backup.json');
-$('restore').onchange=e=>{let f=e.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{try{let x=clean(JSON.parse(rd.result));if(confirm('سيتم استبدال البيانات الحالية. هل توافق؟'))persist(x)}catch(_){alert('ملف النسخة الاحتياطية غير صالح')}};rd.readAsText(f);e.target.value=''};
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-reset();load();
-</script></body></html>
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+header{
+  position:sticky;top:0;z-index:20;
+  background:linear-gradient(135deg,var(--navy),var(--blue-d));
+  color:#fff;padding:16px;box-shadow:0 4px 18px rgba(18,59,93,.14);
+}
+.header-inner{max-width:880px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{margin:0;font-size:20px;letter-spacing:-.2px}
+header p{margin:3px 0 0;color:#dceaf5;font-size:12.5px}
+.badge-net{font-size:11.5px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.16);white-space:nowrap}
+
+main{max-width:880px;margin:auto;padding:14px 14px 40px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px}
+.stat,.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:0 1px 2px rgba(15,38,52,.04)}
+.stat{padding:12px}
+.stat b{font-size:22px;display:block;color:var(--navy);font-variant-numeric:tabular-nums}
+.stat span{font-size:11.5px;color:var(--muted)}
+
+h2{font-size:16px;margin:0 0 12px;color:var(--navy)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:12.5px;font-weight:700;margin:10px 0 5px;color:#273b4b}
+input,select,textarea{
+  width:100%;min-height:44px;padding:10px 12px;border:1px solid #cbd6e0;
+  border-radius:10px;background:#fff;color:var(--text);font:inherit;font-size:14px;
+  transition:border-color .15s,box-shadow .15s;
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(23,105,170,.14)}
+textarea{min-height:84px;resize:vertical}
+
+button,.file-btn{
+  min-height:42px;border:0;border-radius:10px;padding:10px 14px;
+  background:var(--blue);color:#fff;font:inherit;font-weight:700;font-size:13.5px;
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:transform .08s,background .15s,opacity .15s;
+}
+button:active,.file-btn:active{transform:scale(.98)}
+button:hover{background:var(--blue-d)}
+button.secondary,.file-btn.secondary{background:#eaf0f6;color:var(--navy)}
+button.secondary:hover,.file-btn.secondary:hover{background:#dce6f0}
+button.danger{background:var(--bad)}
+button:disabled{opacity:.55;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.chip{
+  min-height:36px;padding:6px 12px;border-radius:999px;
+  background:#edf2f7;color:var(--navy);font-size:12.5px;font-weight:700;
+}
+.chip.active{background:var(--navy);color:#fff}
+
+.item{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px;margin:10px 0;content-visibility:auto;contain-intrinsic-size:180px;
+}
+.item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.item h3{margin:0;font-size:15.5px;line-height:1.4}
+.pill{padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.pill.open{background:#fff4e5;color:var(--warn)}
+.pill.temp{background:#e7f1fb;color:var(--blue-d)}
+.pill.done{background:#e7f6ee;color:var(--ok)}
+
+.meta{margin-top:8px;font-size:12.5px;color:var(--muted);line-height:1.85}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.thumb{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.file-chip{display:inline-flex;align-items:center;gap:6px;background:#f2f6fa;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:12px;margin:3px 4px 0 0}
+.file-chip button{min-height:26px;padding:2px 7px;font-size:12px;border-radius:6px}
+
+.solve{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.hint{font-size:12px;color:var(--muted);line-height:1.65;margin:8px 0 0}
+.hidden{display:none}
+
+.toast{
+  position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:#132433;color:#fff;padding:10px 16px;border-radius:12px;
+  font-size:13px;opacity:0;pointer-events:none;z-index:50;
+  transition:opacity .2s,transform .2s;max-width:92vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:540px){.row{grid-template-columns:1fr}}
+
+@media print{
+  header,.panel:first-of-type,.panel:nth-of-type(2),.actions,.thumbs,.toast,.hint{display:none!important}
+  body{background:#fff}
+  .item{break-inside:avoid;box-shadow:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>سجل الشكايات</h1>
+      <p>تسجيل وتتبع ومعالجة الشكايات — حفظ محلي</p>
+    </div>
+    <span class="badge-net" id="netStatus">متصل</span>
+  </div>
+</header>
+
+<main>
+  <div class="stats">
+    <div class="stat"><b id="total">0</b><span>المجموع</span></div>
+    <div class="stat"><b id="open">0</b><span>قيد / مؤقتة</span></div>
+    <div class="stat"><b id="done">0</b><span>منجزة</span></div>
+    <div class="stat"><b id="sectors">0</b><span>السيكتورات</span></div>
+  </div>
+
+  <section class="panel">
+    <h2 id="formTitle">إضافة شكاية جديدة</h2>
+    <form id="form">
+      <input type="hidden" id="editId">
+      <div class="row">
+        <div><label for="sector">السيكتور *</label><input id="sector" required placeholder="مثال: 113/590/08" dir="ltr"></div>
+        <div class="editOnly hidden">
+          <label for="status">الحالة</label>
+          <select id="status">
+            <option>قيد المعالجة</option>
+            <option>تمت المعالجة مؤقتاً</option>
+            <option>تمت المعالجة</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div><label for="owner">اسم صاحب الشكاية</label><input id="owner"></div>
+        <div><label for="phone">رقم الهاتف</label><input id="phone" type="tel" dir="ltr"></div>
+        <div><label for="meter">رقم العداد</label><input id="meter" dir="ltr" placeholder="مثال: 890"></div>
+        <div><label for="address">عنوان صاحب الشكاية</label><input id="address"></div>
+      </div>
+      <label for="subject">موضوع الشكاية *</label>
+      <input id="subject" required placeholder="موضوع مختصر">
+      <div class="editOnly hidden">
+        <label for="treatment">كيفاش تحل المشكل؟</label>
+        <textarea id="treatment" placeholder="ما الذي تم القيام به؟"></textarea>
+      </div>
+      <div class="row">
+        <div><label for="created">تاريخ التسجيل</label><input id="created" type="datetime-local"></div>
+        <div class="editOnly hidden"><label for="resolved">تاريخ المعالجة</label><input id="resolved" type="date"></div>
+      </div>
+      <label>موقع الشكاية</label>
+      <div class="row">
+        <input id="lat" placeholder="خط العرض (GPS)" inputmode="decimal">
+        <input id="lng" placeholder="خط الطول (GPS)" inputmode="decimal">
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" id="gps">تحديد موقعي GPS</button>
+        <button type="button" class="secondary" id="map">فتح على الخريطة</button>
+      </div>
+      <label for="files">صور ووثائق مرفقة</label>
+      <input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx,.xls,.xlsx">
+      <p class="hint">الصور تُضغط تلقائياً قبل الحفظ. الحد الأقصى 3MB لكل ملف.</p>
+      <div class="actions">
+        <button type="submit">حفظ الشكاية</button>
+        <button type="button" class="secondary" id="clearForm">إلغاء / تفريغ</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>البحث والتقارير</h2>
+    <div class="row">
+      <div><label for="filterSector">بحث بكلمة أو رقم</label><input id="filterSector" placeholder="سيكتور، عداد، هاتف، اسم..."></div>
+      <div><label for="filterDate">تاريخ التسجيل</label><input id="filterDate" type="date"></div>
+    </div>
+    <div class="chips" id="statusChips">
+      <button type="button" class="chip active" data-status="">الكل</button>
+      <button type="button" class="chip" data-status="قيد المعالجة">قيد المعالجة</button>
+      <button type="button" class="chip" data-status="تمت المعالجة مؤقتاً">مؤقتة</button>
+      <button type="button" class="chip" data-status="تمت المعالجة">منجزة</button>
+    </div>
+    <div class="actions">
+      <button type="button" class="secondary" id="clearFilters">تفريغ الفلاتر</button>
+      <button type="button" id="csv">تصدير CSV</button>
+      <button type="button" class="secondary" id="pdf">طباعة / PDF</button>
+      <button type="button" class="secondary" id="backup">نسخة JSON</button>
+      <label class="file-btn secondary">استرجاع JSON <input id="restore" type="file" accept=".json" hidden></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>قائمة الشكايات</h2>
+    <div id="list"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const DB = "complaints_local_v1";
+const SAFE_PREFIX = /^data:(image\/(jpeg|png|webp)|application\/pdf|application\/vnd\.|application\/msword|text\/plain);base64,/i;
+let records = [], idb = null, ready = false, filterStatus = "", searchTimer = null;
+
+const $ = id => document.getElementById(id);
+const str = v => v == null ? "" : String(v);
+const esc = s => str(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const digits = v => str(v).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); };
+
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._id);
+  toast._id = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function updateNet(){
+  const on = navigator.onLine;
+  $("netStatus").textContent = on ? "متصل" : "أوفلاين";
+  $("netStatus").style.background = on ? "rgba(255,255,255,.16)" : "rgba(168,50,50,.75)";
+}
+window.addEventListener("online", updateNet);
+window.addEventListener("offline", updateNet);
+updateNet();
+
+const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+
+function clean(list){
+  if (!Array.isArray(list)) throw new Error("bad");
+  return list.map((r, i) => {
+    if (!r || typeof r !== "object") throw new Error("bad");
+    const o = {};
+    ["id","owner","phone","meter","address","sector","status","subject","treatment","created","resolved","lat","lng"]
+      .forEach(k => o[k] = str(r[k]));
+    if (o.status === "معالجة مؤقتة") o.status = "تمت المعالجة مؤقتاً";
+    if (!["تمت المعالجة مؤقتاً","تمت المعالجة"].includes(o.status)) o.status = "قيد المعالجة";
+    o.id = o.id || `${Date.now()}-${i}`;
+    o.files = (Array.isArray(r.files) ? r.files : []).filter(f => f && SAFE_PREFIX.test(str(f.data)));
+    return o;
+  });
+}
+
+async function load(){
+  try{
+    const o = indexedDB.open(DB, 1);
+    o.onupgradeneeded = () => o.result.createObjectStore("kv");
+    idb = await req(o);
+    const d = await req(idb.transaction("kv").objectStore("kv").get("records"));
+    records = clean(d || JSON.parse(localStorage.getItem(DB) || "[]"));
+    ready = true;
+  } catch {
+    toast("تعذر قراءة البيانات؛ تم إيقاف الحفظ لحماية السجل");
+  }
+  resetForm(false);
+  render();
+}
+
+function persist(next){
+  return new Promise(ok => {
+    if (!ready){ toast("الحفظ غير متاح حالياً"); return ok(false); }
+    const fail = () => { toast("تعذر الحفظ؛ قد تكون المساحة ممتلئة"); ok(false); };
+    try{
+      const t = idb.transaction("kv", "readwrite");
+      t.objectStore("kv").put(next, "records");
+      t.oncomplete = () => { records = next; render(); ok(true); };
+      t.onabort = fail;
+    } catch { fail(); }
+  });
+}
+
+async function shrink(f){
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return f;
+  const u = URL.createObjectURL(f);
+  try{
+    const im = new Image(); im.src = u; await im.decode();
+    const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    const x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(im, 0, 0, c.width, c.height);
+    const b = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.78));
+    return b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : f;
+  } catch { return f; }
+  finally { URL.revokeObjectURL(u); }
+}
+
+const editMode = on => document.querySelectorAll(".editOnly").forEach(e => e.classList.toggle("hidden", !on));
+function resetForm(scroll = true){
+  editMode(false);
+  $("form").reset();
+  $("editId").value = "";
+  $("status").value = "قيد المعالجة";
+  $("created").value = nowLocal();
+  $("formTitle").textContent = "إضافة شكاية جديدة";
+  if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function filtered(){
+  const s = digits($("filterSector").value).trim().toLowerCase();
+  const dt = $("filterDate").value;
+  return records
+    .filter(r => (!s || ["sector","meter","phone","owner","address","subject","treatment"].some(k => digits(r[k]).toLowerCase().includes(s)))
+      && (!filterStatus || r.status === filterStatus)
+      && (!dt || r.created.slice(0,10) === dt))
+    .sort((a,b) => b.created.localeCompare(a.created));
+}
+
+function pillClass(st){
+  if (st === "تمت المعالجة") return "done";
+  if (st === "تمت المعالجة مؤقتاً") return "temp";
+  return "open";
+}
+
+function render(){
+  $("total").textContent = records.length;
+  $("open").textContent = records.filter(r => r.status !== "تمت المعالجة").length;
+  $("done").textContent = records.filter(r => r.status === "تمت المعالجة").length;
+  $("sectors").textContent = new Set(records.map(r => r.sector.trim().toLowerCase()).filter(Boolean)).size;
+
+  const list = filtered();
+  $("list").innerHTML = list.map(r => {
+    const imgs = r.files.filter(f => /^data:image\//i.test(f.data));
+    const filesHtml = r.files.map((f,i) => `<span class="file-chip"><a href="${esc(f.data)}" download="${esc(f.name)}">${esc(f.name)}</a><button type="button" class="secondary" data-act="unfile" data-id="${esc(r.id)}" data-i="${i}">×</button></span>`).join("");
+    const thumbsHtml = imgs.length ? `<div class="thumbs">${imgs.map(f => `<img class="thumb" src="${esc(f.data)}" alt="${esc(f.name)}" loading="lazy">`).join("")}</div>` : "";
+    return `
+      <article class="item">
+        <div class="item-top">
+          <h3>${esc(r.subject)}</h3>
+          <span class="pill ${pillClass(r.status)}">${esc(r.status)}</span>
+        </div>
+        <div class="meta">
+          السيكتور: <bdi dir="ltr">${esc(r.sector)}</bdi> · العداد: <bdi dir="ltr">${esc(r.meter || "—")}</bdi><br>
+          صاحب الشكاية: ${esc(r.owner || "—")} · الهاتف: ${r.phone ? `<a href="tel:${esc(r.phone)}" dir="ltr">${esc(r.phone)}</a>` : "—"}<br>
+          العنوان: ${esc(r.address || "—")}<br>
+          التسجيل: ${esc(r.created.replace("T"," ") || "—")} · المعالجة: ${esc(r.resolved || "—")}<br>
+          طريقة الحل: ${esc(r.treatment || "—")}
+          ${r.files.length ? `<br>المرفقات: ${filesHtml}` : ""}
+        </div>
+        ${thumbsHtml}
+        <div class="actions">
+          ${r.lat && r.lng ? `<button type="button" class="secondary" data-act="map" data-id="${esc(r.id)}">الخريطة</button>` : ""}
+          <button type="button" data-act="solve" data-id="${esc(r.id)}">معالجة</button>
+          <button type="button" class="secondary" data-act="edit" data-id="${esc(r.id)}">تعديل</button>
+          <button type="button" class="danger" data-act="del" data-id="${esc(r.id)}">حذف</button>
+        </div>
+        <div class="hidden solve">
+          <label>كيفاش تحل المشكل؟</label>
+          <textarea>${esc(r.treatment)}</textarea>
+          <div class="actions">
+            <button type="button" data-act="set" data-id="${esc(r.id)}" data-s="تمت المعالجة">تمت المعالجة</button>
+            <button type="button" class="secondary" data-act="set" data-id="${esc(r.id)}" data-s="تمت المعالجة مؤقتاً">مؤقتة</button>
+            <button type="button" class="secondary" data-act="set" data-id="${esc(r.id)}" data-s="قيد المعالجة">قيد المعالجة</button>
+          </div>
+        </div>
+      </article>`;
+  }).join("") || `<p class="hint">لا توجد شكايات مطابقة.</p>`;
+}
+
+const openMap = (a,b) => window.open(`https://www.openstreetmap.org/?mlat=${encodeURIComponent(a)}&mlon=${encodeURIComponent(b)}#map=17/${encodeURIComponent(a)}/${encodeURIComponent(b)}`, "_blank", "noopener");
+
+function editRecord(id){
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  editMode(true);
+  ["owner","phone","meter","address","sector","status","subject","treatment","created","resolved","lat","lng"].forEach(k => $(k).value = r[k] || "");
+  $("files").value = "";
+  $("editId").value = id;
+  $("formTitle").textContent = "تعديل الشكاية";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+$("list").onclick = e => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const { act, id, i } = b.dataset;
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+
+  if (act === "solve") b.closest("article").querySelector(".solve").classList.toggle("hidden");
+  if (act === "set"){
+    const s = b.dataset.s;
+    const t = b.closest(".solve").querySelector("textarea").value.trim();
+    if (s !== "قيد المعالجة" && !t){ toast("اكتب كيفاش تحل المشكل"); return; }
+    persist(records.map(x => x.id === id ? { ...x, status:s, treatment:t, resolved:s === "قيد المعالجة" ? "" : nowLocal().slice(0,10) } : x))
+      .then(ok => { if (ok){ toast("تم تحديث الحالة"); if ($("editId").value === id) resetForm(false); } });
+  }
+  if (act === "map") openMap(r.lat, r.lng);
+  if (act === "edit") editRecord(id);
+  if (act === "del" && confirm("حذف هذه الشكاية؟")){
+    persist(records.filter(x => x.id !== id)).then(ok => { if (ok){ toast("تم الحذف"); if ($("editId").value === id) resetForm(false); } });
+  }
+  if (act === "unfile" && confirm("حذف هذا المرفق؟")){
+    persist(records.map(x => x.id === id ? { ...x, files:x.files.filter((_,n) => n !== +i) } : x)).then(ok => ok && toast("تم حذف المرفق"));
+  }
+};
+
+$("gps").onclick = () => {
+  if (!navigator.geolocation) return toast("تحديد الموقع غير مدعوم");
+  navigator.geolocation.getCurrentPosition(
+    p => { $("lat").value = p.coords.latitude.toFixed(6); $("lng").value = p.coords.longitude.toFixed(6); toast("تم تحديد الموقع"); },
+    () => toast("تعذر تحديد الموقع؛ تحقق من GPS والأذونات"),
+    { enableHighAccuracy:true, timeout:15000 }
+  );
+};
+$("map").onclick = () => {
+  const a = $("lat").value.trim(), b = $("lng").value.trim();
+  (a && b) ? openMap(a,b) : toast("أدخل الإحداثيات أو حدد GPS أولاً");
+};
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const btn = e.submitter;
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try{
+    const id = $("editId").value || String(Date.now());
+    const old = records.find(r => r.id === id);
+    const attached = [...(old?.files || [])];
+    for (let f of $("files").files){
+      f = await shrink(f);
+      if (f.size > 3 * 1024 * 1024){ toast(`${f.name} أكبر من 3MB`); return; }
+      const data = await new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = no; rd.readAsDataURL(f); });
+      if (SAFE_PREFIX.test(data)) attached.push({ name:f.name, type:f.type, data });
+    }
+    const status = $("editId").value ? $("status").value : "قيد المعالجة";
+    const r = {
+      id,
+      sector:$("sector").value.trim(),
+      owner:$("owner").value.trim(),
+      phone:$("phone").value.trim(),
+      meter:$("meter").value.trim(),
+      address:$("address").value.trim(),
+      status,
+      subject:$("subject").value.trim(),
+      treatment:$("treatment").value.trim(),
+      created:$("created").value || nowLocal(),
+      resolved:status === "قيد المعالجة" ? "" : ($("resolved").value || nowLocal().slice(0,10)),
+      lat:$("lat").value.trim(),
+      lng:$("lng").value.trim(),
+      files:attached
+    };
+    const next = [...records.filter(x => x.id !== id), r];
+    if (await persist(next)){ toast("تم حفظ الشكاية"); resetForm(false); }
+  } finally { btn.disabled = false; }
+};
+
+$("clearForm").onclick = () => resetForm(true);
+$("filterSector").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 120); };
+$("filterDate").oninput = render;
+$("statusChips").onclick = e => {
+  const c = e.target.closest(".chip");
+  if (!c) return;
+  filterStatus = c.dataset.status;
+  document.querySelectorAll(".chip").forEach(x => x.classList.toggle("active", x === c));
+  render();
+};
+$("clearFilters").onclick = () => {
+  $("filterSector").value = ""; $("filterDate").value = ""; filterStatus = "";
+  document.querySelectorAll(".chip").forEach((x,i) => x.classList.toggle("active", i === 0));
+  render();
+};
+
+function download(blob, name){
+  const a = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
+}
+
+$("csv").onclick = () => {
+  const cols = ["رقم","صاحب الشكاية","الهاتف","العداد","العنوان","السيكتور","الموضوع","الحالة","طريقة الحل","التسجيل","المعالجة","Lat","Lng"];
+  const rows = filtered().map(r => [r.id,r.owner,r.phone&&"\t"+r.phone,r.meter&&"\t"+r.meter,r.address,r.sector,r.subject,r.status,r.treatment,r.created,r.resolved,r.lat,r.lng]);
+  const csv = "\ufeff" + [cols, ...rows].map(row => row.map(v => `"${str(v).replace(/^(?=[=+\-@])(?!-?\d+(\.\d+)?$)/,"'").replace(/"/g,'""')}"`).join(";")).join("\r\n");
+  download(new Blob([csv], { type:"text/csv;charset=utf-8" }), "complaints.csv");
+  toast("تم تصدير CSV");
+};
+$("pdf").onclick = () => window.print();
+$("backup").onclick = () => { download(new Blob([JSON.stringify(records, null, 2)], { type:"application/json" }), "complaints-backup.json"); toast("تم حفظ النسخة"); };
+$("restore").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const x = clean(JSON.parse(rd.result));
+      if (confirm("سيتم استبدال البيانات الحالية. متابعة؟")) persist(x).then(ok => ok && toast("تم الاسترجاع"));
+    } catch { toast("ملف النسخة غير صالح"); }
+  };
+  rd.readAsText(f); e.target.value = "";
+};
+
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+load();
+</script>
+</body>
+</html>
