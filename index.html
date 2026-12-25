@@ -336,7 +336,9 @@ function persist(next, migrating){
           keep.add(fid);
           return { fid, name:f.name, type:f.type };
         });
+        const prev = before.get(r.id);
         const saved = { ...r, files:meta };
+        if (!migrating){ saved.rev = prev?.rev; saved.remoteFids = prev?.remoteFids; saved.dirty = true; }
         rec.put(saved);
         return saved;
       });
@@ -346,7 +348,7 @@ function persist(next, migrating){
         r.files.forEach(f => { if (!keep.has(f.fid)) files.delete(f.fid); });
       });
       if (migrating) t.objectStore("kv").delete("records");
-      t.oncomplete = () => { records = result; render(); ok(true); };
+      t.oncomplete = () => { records = result; render(); ok(true); window.dispatchEvent(new Event("recla-saved")); };
       t.onabort = fail;
     } catch { fail(); }
   });
@@ -483,7 +485,7 @@ $("trash").onclick = e => {
   const b = e.target.closest("[data-t]"); if (!b) return;
   const { t, id } = b.dataset;
   if (t === "restore") persist(records.map(x => x.id === id ? { ...x, deletedAt:"" } : x)).then(ok => ok && toast("تم الاسترجاع"));
-  if (t === "purge" && confirm("حذف نهائي؟ لا يمكن التراجع.")) persist(records.filter(x => x.id !== id)).then(ok => ok && toast("تم الحذف النهائي"));
+  if (t === "purge" && confirm("حذف نهائي؟ لا يمكن التراجع.")) persist(records.filter(x => x.id !== id)).then(ok => { if (!ok) return; localStorage.setItem("purged", JSON.stringify([...JSON.parse(localStorage.getItem("purged") || "[]"), id])); window.dispatchEvent(new Event("recla-saved")); toast("تم الحذف النهائي"); });
 };
 
 function buildReport(){
@@ -660,5 +662,6 @@ $("restore").onchange = e => {
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 load();
 </script>
+<script src="sync.js"></script>
 </body>
 </html>
