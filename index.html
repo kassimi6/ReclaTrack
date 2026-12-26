@@ -168,6 +168,7 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
       </div>
       <div class="editOnly hidden">
       <label>موقع الشكاية</label>
+      <label>تحديد يدوي</label><input class="manualLoc" dir="ltr" placeholder="33.5731, -7.5898 أو رابط خرائط Google"><div class="actions"><a href="https://www.google.com/maps" target="_blank" rel="noopener">فتح الخرائط لاختيار المكان</a></div>
       <div class="row">
         <input id="lat" placeholder="خط العرض (GPS)" inputmode="decimal">
         <input id="lng" placeholder="خط الطول (GPS)" inputmode="decimal">
@@ -208,12 +209,13 @@ header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display
 
   <section>
     <h2>قائمة الشكايات</h2>
+    <p class="hint">تظهر شكايات اليوم فقط. للوصول إلى الأيام الأخرى استعمل البحث.</p>
     <div id="list"></div>
   </section>
 
   <section class="panel">
     <h2>التقارير</h2>
-    <p class="hint">تقتصر تقارير Excel وPDF على نتائج البحث.</p>
+    <p class="hint">التقرير يخص شكايات اليوم. ليوم آخر، اختر تاريخه في البحث.</p>
     <div class="actions">
       <button type="button" id="csv">تصدير CSV</button>
       <button type="button" class="secondary" id="pdf">طباعة / PDF</button>
@@ -404,7 +406,7 @@ const active = () => records.filter(r => !r.deletedAt);
 function filtered(){
   const s = digits($("filterSector").value).trim().toLowerCase();
   const sec = secKey($("filterSec").value);
-  const dt = $("filterDate").value;
+  const dt = $("filterDate").value || (!s && !sec && !filterStatus ? nowLocal().slice(0,10) : "");
   return active()
     .filter(r => (!sec || secKey(r.sector).startsWith(sec)) && (!s || ["sector","meter","phone","owner","address","subject","treatment"].some(k => digits(r[k]).toLowerCase().includes(s)))
       && (!filterStatus || r.status === filterStatus)
@@ -460,6 +462,7 @@ function render(){
           <label>صور ووثائق مرفقة</label>
           <input class="sfiles" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx,.xls,.xlsx">
           <label>موقع الشكاية</label>
+          <label>تحديد يدوي</label><input class="manualLoc" dir="ltr" placeholder="33.5731, -7.5898 أو رابط خرائط Google"><div class="actions"><a href="https://www.google.com/maps" target="_blank" rel="noopener">فتح الخرائط لاختيار المكان</a></div>
           <div class="row"><input class="slat" placeholder="خط العرض (GPS)" value="${esc(r.lat)}"><input class="slng" placeholder="خط الطول (GPS)" value="${esc(r.lng)}"></div>
           <div class="actions"><button type="button" class="secondary" data-act="sgps" data-id="${esc(r.id)}">تحديد موقعي GPS</button></div>
           <div class="actions">
@@ -491,9 +494,22 @@ $("trash").onclick = e => {
 function buildReport(){
   const list = filtered();
   const heads = ["#","السيكتور","العداد","صاحب الشكاية","الهاتف","العنوان","الموضوع","الحالة","طريقة المعالجة","التسجيل","المعالجة"];
-  $("report").innerHTML = `<h2>تقرير الشكايات</h2><p>تاريخ التقرير: ${esc(nowLocal().slice(0,10))} — عدد الشكايات: ${list.length}</p><table><thead><tr>${heads.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${list.map((r,i) =>
+  $("report").innerHTML = `<h2>تقرير الشكايات</h2><p>اليوم: ${esc($("filterDate").value || (list.every(r => r.created.slice(0,10) === nowLocal().slice(0,10)) ? nowLocal().slice(0,10) : "عدة أيام"))} — عدد الشكايات: ${list.length}</p><table><thead><tr>${heads.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${list.map((r,i) =>
     `<tr>${[i + 1, r.sector, r.meter, r.owner, r.phone, r.address, r.subject, r.status, r.treatment, r.created.slice(0,10), r.resolved].map(v => `<td><bdi>${esc(v)}</bdi></td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
+
+// Manual location: "lat, lng" or a full Google Maps link.
+document.addEventListener("input", e => {
+  if (!e.target.classList.contains("manualLoc")) return;
+  const v = digits(e.target.value).replace(/%2C/gi, ",");
+  const m = v.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || v.match(/(-?\d{1,2}\.\d+)\s*[,،]\s*(-?\d{1,3}\.\d+)/);
+  if (!m || Math.abs(m[1]) > 90 || Math.abs(m[2]) > 180) return;
+  const box = e.target.closest(".solve");
+  (box ? box.querySelector(".slat") : $("lat")).value = m[1];
+  (box ? box.querySelector(".slng") : $("lng")).value = m[2];
+  toast("تم تحديد الموقع يدوياً");
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ready && !document.querySelector(".solve:not(.hidden)")) render(); });
 
 const openMap = (a,b) => window.open(`https://www.openstreetmap.org/?mlat=${encodeURIComponent(a)}&mlon=${encodeURIComponent(b)}#map=17/${encodeURIComponent(a)}/${encodeURIComponent(b)}`, "_blank", "noopener");
 
