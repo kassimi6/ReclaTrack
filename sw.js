@@ -1,7 +1,7 @@
-const CACHE = "complaints-v15";
+const CACHE = "complaints-v16";
 const FILES = [
   "./",
-  "./index.html","./sync.js",
+  "./index.html","./sync.js","./app-ui.js","./hero.jpg","./login.jpg",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png"

@@ -177,6 +177,7 @@ main button{border-radius:12px}main button:not(.secondary):not(.danger):not(.chi
         <div><label for="meter">رقم العداد</label><input id="meter" dir="ltr" placeholder="مثال: 890"></div>
         <div><label for="address">عنوان صاحب الشكاية</label><input id="address"></div>
       </div>
+      <label>نوع المشكل</label><select id="type"><option>انقطاع التيار</option><option>عطب في العداد</option><option>سلك ساقط</option><option>الفاتورة</option><option selected>أخرى</option></select>
       <label for="subject">موضوع الشكاية *</label>
       <input id="subject" required placeholder="موضوع مختصر">
       <div class="editOnly hidden">
@@ -290,7 +291,7 @@ function clean(list){
   return list.map((r, i) => {
     if (!r || typeof r !== "object") throw new Error("bad");
     const o = {};
-    ["id","owner","phone","meter","address","sector","status","subject","treatment","created","resolved","lat","lng","deletedAt"]
+    ["id","type","owner","phone","meter","address","sector","status","subject","treatment","created","resolved","lat","lng","deletedAt"]
       .forEach(k => o[k] = str(r[k]));
     if (o.status === "معالجة مؤقتة") o.status = "تمت المعالجة مؤقتاً";
     if (!["تمت المعالجة مؤقتاً","تمت المعالجة"].includes(o.status)) o.status = "قيد المعالجة";
@@ -539,7 +540,7 @@ function editRecord(id){
   const r = records.find(x => x.id === id);
   if (!r) return;
   editMode(true);
-  ["owner","phone","meter","address","sector","status","subject","treatment","created","resolved","lat","lng"].forEach(k => $(k).value = r[k] || "");
+  ["type","owner","phone","meter","address","sector","status","subject","treatment","created","resolved","lat","lng"].forEach(k => $(k).value = r[k] || "");
   $("files").value = "";
   $("editId").value = id;
   $("formTitle").textContent = "تعديل الشكاية";
@@ -621,7 +622,7 @@ $("form").onsubmit = async e => {
       meter:$("meter").value.trim(),
       address:$("address").value.trim(),
       status,
-      subject:$("subject").value.trim(),
+      type:$("type").value, subject:$("subject").value.trim(),
       treatment:$("treatment").value.trim(),
       created:$("created").value || nowLocal(),
       resolved:status === "قيد المعالجة" ? "" : ($("resolved").value || nowLocal().slice(0,10)),
@@ -701,46 +702,7 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 load();
 </script>
 <script src="sync.js"></script>
-<script>
-(() => {
-const panelOf = id => $(id).closest("section");
-const form = panelOf("form"), search = panelOf("clearFilters"), list = panelOf("list"), reports = panelOf("csv"), trash = panelOf("trashBtn");
-const make = html => { const s = document.createElement("section"); s.className = "panel"; s.innerHTML = html; document.querySelector("main").append(s); return s; };
-const backup = make("<h2>النسخ الاحتياطي</h2><div class='actions'></div>");
-["backup","restore"].forEach(id => { const el = $(id), label = el.closest("label"); backup.lastElementChild.append(label || el); if (id === "restore" && !label){ const t = document.querySelector("label[for=restore]"); if (t) backup.lastElementChild.append(t); } });
-const picker = document.createElement("div");
-picker.innerHTML = "<label>تاريخ التقرير (فارغ = اليوم)</label><input id='reportDate' type='date'>";
-reports.insertBefore(picker, reports.children[1]);
-const nav = document.createElement("nav"); nav.id = "tabs";
-nav.innerHTML = [["today","⌂","اليوم"],["search","⌕","البحث"],["add","+","إضافة"],["reports","▤","التقارير"],["settings","⚙","الإعدادات"]].map(([k,i,t]) => `<button type="button" data-tab="${k}"><i>${i}</i>${t}</button>`).join("");
-document.body.append(nav);
-let tab = "today";
-function show(name){
-  tab = name;
-  const sync = $("syncState").closest("section");
-  const views = { today:[list], search:[search,list], add:[form], reports:[reports], settings:[sync,backup,trash] };
-  [form,search,list,reports,trash,backup,sync].forEach(s => s.classList.toggle("off", !views[name].includes(s)));
-  nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
-  document.querySelector("header").classList.toggle("home", name === "today");
-  list.querySelector("h2").textContent = name === "search" ? "نتائج البحث" : "شكايات اليوم";
-  scrollTo(0, 0);
-}
-nav.onclick = e => {
-  const b = e.target.closest("[data-tab]"); if (!b) return;
-  if (b.dataset.tab !== tab){ $("clearFilters").click(); $("reportDate").value = ""; }
-  if (b.dataset.tab === "add") $("clearForm").click();
-  show(b.dataset.tab);
-};
-$("reportDate").oninput = () => { $("filterDate").value = $("reportDate").value; render(); };
-$("list").addEventListener("click", e => {
-  const b = e.target.closest("[data-act]"); if (!b) return;
-  if (b.dataset.act === "edit") show("add");
-  if (b.dataset.act === "solve" && b.classList.contains("close")) render();
-});
-$("form").addEventListener("submit", () => window.addEventListener("recla-saved", () => { if (tab === "add") show("today"); }, { once:true }));
-show("today");
-})();
-</script>
+<script src="app-ui.js"></script>
 <script>
 (() => {
   const box = document.createElement("div");

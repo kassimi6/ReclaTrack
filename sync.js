@@ -1,7 +1,7 @@
 (() => {
 const V = "https://www.gstatic.com/firebasejs/12.4.0/";
 const CONFIG = { apiKey:"AIzaSyBJmurGCDhkpXj9I4Le69jfU_4MqbUDRII", authDomain:"reclatrack.firebaseapp.com", projectId:"reclatrack", appId:"1:763379403825:web:41a83e0a279b6f4d525910" };
-const KEYS = ["owner","phone","meter","address","sector","status","subject","treatment","created","resolved","lat","lng","deletedAt"];
+const KEYS = ["type","owner","phone","meter","address","sector","status","subject","treatment","created","resolved","lat","lng","deletedAt"];
 const same = (a, b) => KEYS.every(k => (a[k] || "") === (b[k] || "")) && a.files.map(f => f.fid).join() === (b.files || []).map(f => f.fid).join();
 const isDirty = r => r.dirty || r.rev === undefined;
 
@@ -13,6 +13,7 @@ async function firebaseCloud(){
     onUser: fn => U.onAuthStateChanged(auth, u => fn(u && u.email)),
     login: (e, p) => U.signInWithEmailAndPassword(auth, e, p),
     logout: () => U.signOut(auth),
+    reset: e => U.sendPasswordResetEmail(auth, e),
     get: async p => (await F.getDoc(ref(p))).data(),
     set: (p, d) => F.setDoc(ref(p), d),
     del: p => F.deleteDoc(ref(p)),
@@ -149,7 +150,11 @@ $("login").onclick = async () => {
   try { await cloud.login($("email").value.trim(), $("pass").value); $("pass").value = ""; }
   catch { say("تعذر الدخول: تحقق من البريد وكلمة السر"); }
 };
-$("logout").onclick = () => cloud.logout();
+$("logout").onclick = async () => { await cloud.logout(); window.dispatchEvent(new Event("recla-logout")); };
+window.recla = {
+  login: async (e, p) => { await start(); if (!cloud) throw 0; await cloud.login(e, p); },
+  reset: async e => { await start(); if (!cloud) throw 0; await cloud.reset(e); }
+};
 $("syncNow").onclick = sync;
 window.addEventListener("online", () => { start(); sync(); });
 window.addEventListener("recla-saved", sync);
