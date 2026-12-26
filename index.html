@@ -741,5 +741,25 @@ $("form").addEventListener("submit", () => window.addEventListener("recla-saved"
 show("today");
 })();
 </script>
+<script>
+(() => {
+  const box = document.createElement("div");
+  box.style.cssText = "display:none;margin:8px 0;padding:10px 12px;border-radius:12px;background:#fdf0da;color:#5c3b04;font-size:13px";
+  box.setAttribute("role", "status");
+  $("sector").after(box);
+  function check(){
+    const key = secKey($("sector").value);
+    const old = key ? active().filter(r => r.id !== $("editId").value && secKey(r.sector) === key).sort((a,b) => b.created.localeCompare(a.created)) : [];
+    box.style.display = old.length ? "block" : "none";
+    box.innerHTML = old.length ? `<b>⚠ هذا السيكتور سبقت له شكاية (العدد: ${old.length})</b>` + old.slice(0,5).map(r =>
+      `<div style="margin-top:6px">• ${esc(r.created.slice(0,10))} — ${esc(r.subject)} — ${esc(r.status)}${r.treatment ? "<br>طريقة المعالجة: " + esc(r.treatment) : ""}</div>`).join("") : "";
+  }
+  $("sector").addEventListener("input", check);
+  $("form").addEventListener("reset", () => box.style.display = "none");
+  $("clearForm").addEventListener("click", () => box.style.display = "none");
+  window.addEventListener("recla-saved", () => setTimeout(check));
+  document.querySelector("#tabs").addEventListener("click", () => setTimeout(check));
+})();
+</script>
 </body>
 </html>
