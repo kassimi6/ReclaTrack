@@ -53,7 +53,7 @@ function store(rec, newFiles = [], removeId){
     t.oncomplete = () => {
       records = records.filter(r => r.id !== (removeId || rec.id));
       if (rec) records.push(rec);
-      render(); ok();
+      if (!document.querySelector("#list .solve:not(.hidden)")) render(); ok();
     };
     t.onabort = () => no(t.error);
   });

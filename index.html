@@ -114,6 +114,27 @@ button:disabled{opacity:.55;cursor:not-allowed}
 header .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:880px;margin:10px auto 0}
 header .stat{background:rgba(255,255,255,.14);border:0;border-radius:10px;padding:6px 2px;margin:0;text-align:center;box-shadow:none}
 header .stat b{display:block;color:#fff;font-size:18px}header .stat span{display:block;color:#dceaf5;font-size:10.5px}
+@media screen{
+body{background:#f4f6fa;color:#14203a;padding-bottom:88px}
+header{background:linear-gradient(135deg,#0f1b35,#1d3260);border-radius:0 0 26px 26px}
+header:not(.home) .stats{display:none}header .stat b{color:#f1d795}
+main .panel,main .item{border-radius:18px;border:0;box-shadow:0 4px 14px #14203a14}
+main .item{border-right:5px solid #e39a2d}.item[data-s="تمت المعالجة"]{border-color:#1f9d6b}.item[data-s="تمت المعالجة مؤقتاً"]{border-color:#4a7fd4}
+main input,main select,main textarea{border-radius:13px}
+main button{border-radius:12px}main button:not(.secondary):not(.danger):not(.chip){background:#1d3260;color:#fff}
+#form button[type=submit]{width:100%;background:linear-gradient(135deg,#f1d795,#c99b42);color:#14203a}
+.call{display:inline-block;padding:9px 16px;border-radius:12px;background:#e9edf5;color:#1d3260;text-decoration:none;font-weight:700}
+.off{display:none!important}
+#list .solve:not(.hidden){position:fixed;inset:0;z-index:60;background:#f4f6fa;overflow:auto;padding:18px 16px 40px}
+.solve .close{float:left}
+#tabs{position:fixed;bottom:0;left:0;right:0;z-index:40;background:#fff;display:grid;grid-template-columns:repeat(5,1fr);padding:8px 4px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #14203a1f}
+#tabs button{display:flex;flex-direction:column;align-items:center;background:none;border:0;color:#8a94ab;font:inherit;font-size:11px;padding:0}
+#tabs i{display:block;font-style:normal;font-size:21px;line-height:28px}
+#tabs button.on{color:#1d3260;font-weight:700}
+#tabs [data-tab=add] i{width:48px;height:48px;line-height:46px;margin:-26px auto 0;border-radius:50%;background:#c99b42;color:#fff;font-size:28px}
+.toast{bottom:100px}
+}
+@media print{#tabs{display:none!important}}
 </style>
 </head>
 <body>
@@ -436,7 +457,7 @@ function render(){
     const filesHtml = r.files.map((f,i) => `<span class="file-chip"><a data-fid="${esc(f.fid)}" download="${esc(f.name)}">${esc(f.name)}</a><button type="button" class="secondary" data-act="unfile" data-id="${esc(r.id)}" data-i="${i}">×</button></span>`).join("");
     const thumbsHtml = imgs.length ? `<div class="thumbs">${imgs.map(f => `<img class="thumb" data-fid="${esc(f.fid)}" alt="${esc(f.name)}">`).join("")}</div>` : "";
     return `
-      <article class="item">
+      <article class="item" data-s="${esc(r.status)}">
         <div class="item-top">
           <h3>${esc(r.subject)}</h3>
           <span class="pill ${pillClass(r.status)}">${esc(r.status)}</span>
@@ -452,11 +473,12 @@ function render(){
         ${thumbsHtml}
         <div class="actions">
           ${r.lat && r.lng ? `<button type="button" class="secondary" data-act="map" data-id="${esc(r.id)}">الخريطة</button>` : ""}
-          <button type="button" data-act="solve" data-id="${esc(r.id)}">معالجة</button>
+          ${r.phone?`<a class="call" href="tel:${esc(r.phone)}">اتصال</a>`:""}<button type="button" data-act="solve" data-id="${esc(r.id)}">معالجة</button>
           <button type="button" class="secondary" data-act="edit" data-id="${esc(r.id)}">تعديل</button>
           <button type="button" class="danger" data-act="del" data-id="${esc(r.id)}">حذف</button>
         </div>
         <div class="hidden solve">
+          <button type="button" class="secondary close" data-act="solve" data-id="${esc(r.id)}">✕ إغلاق</button><h3>${esc(r.subject)}</h3>
           <label>كيف تمت معالجة المشكل؟</label>
           <textarea>${esc(r.treatment)}</textarea>
           <label>صور ووثائق مرفقة</label>
@@ -679,5 +701,45 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => navigato
 load();
 </script>
 <script src="sync.js"></script>
+<script>
+(() => {
+const panelOf = id => $(id).closest("section");
+const form = panelOf("form"), search = panelOf("clearFilters"), list = panelOf("list"), reports = panelOf("csv"), trash = panelOf("trashBtn");
+const make = html => { const s = document.createElement("section"); s.className = "panel"; s.innerHTML = html; document.querySelector("main").append(s); return s; };
+const backup = make("<h2>النسخ الاحتياطي</h2><div class='actions'></div>");
+["backup","restore"].forEach(id => { const el = $(id), label = el.closest("label"); backup.lastElementChild.append(label || el); if (id === "restore" && !label){ const t = document.querySelector("label[for=restore]"); if (t) backup.lastElementChild.append(t); } });
+const picker = document.createElement("div");
+picker.innerHTML = "<label>تاريخ التقرير (فارغ = اليوم)</label><input id='reportDate' type='date'>";
+reports.insertBefore(picker, reports.children[1]);
+const nav = document.createElement("nav"); nav.id = "tabs";
+nav.innerHTML = [["today","⌂","اليوم"],["search","⌕","البحث"],["add","+","إضافة"],["reports","▤","التقارير"],["settings","⚙","الإعدادات"]].map(([k,i,t]) => `<button type="button" data-tab="${k}"><i>${i}</i>${t}</button>`).join("");
+document.body.append(nav);
+let tab = "today";
+function show(name){
+  tab = name;
+  const sync = $("syncState").closest("section");
+  const views = { today:[list], search:[search,list], add:[form], reports:[reports], settings:[sync,backup,trash] };
+  [form,search,list,reports,trash,backup,sync].forEach(s => s.classList.toggle("off", !views[name].includes(s)));
+  nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelector("header").classList.toggle("home", name === "today");
+  list.querySelector("h2").textContent = name === "search" ? "نتائج البحث" : "شكايات اليوم";
+  scrollTo(0, 0);
+}
+nav.onclick = e => {
+  const b = e.target.closest("[data-tab]"); if (!b) return;
+  if (b.dataset.tab !== tab){ $("clearFilters").click(); $("reportDate").value = ""; }
+  if (b.dataset.tab === "add") $("clearForm").click();
+  show(b.dataset.tab);
+};
+$("reportDate").oninput = () => { $("filterDate").value = $("reportDate").value; render(); };
+$("list").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  if (b.dataset.act === "edit") show("add");
+  if (b.dataset.act === "solve" && b.classList.contains("close")) render();
+});
+$("form").addEventListener("submit", () => window.addEventListener("recla-saved", () => show("today"), { once:true }));
+show("today");
+})();
+</script>
 </body>
 </html>

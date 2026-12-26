@@ -1,4 +1,4 @@
-const CACHE = "complaints-v11";
+const CACHE = "complaints-v13";
 const FILES = [
   "./",
   "./index.html","./sync.js",
