@@ -737,7 +737,7 @@ $("list").addEventListener("click", e => {
   if (b.dataset.act === "edit") show("add");
   if (b.dataset.act === "solve" && b.classList.contains("close")) render();
 });
-$("form").addEventListener("submit", () => window.addEventListener("recla-saved", () => show("today"), { once:true }));
+$("form").addEventListener("submit", () => window.addEventListener("recla-saved", () => { if (tab === "add") show("today"); }, { once:true }));
 show("today");
 })();
 </script>
