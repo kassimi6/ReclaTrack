@@ -100,7 +100,15 @@ $("list").addEventListener("click", e => { const b = e.target.closest("[data-act
 $("form").addEventListener("submit", () => window.addEventListener("recla-saved", () => { if (tab === "add") show("today"); }, { once:true }));
 
 // First-time login screen.
-const authed = () => localStorage.getItem("authed") || sessionStorage.getItem("authed");
+// Set MAINTENANCE to false to give everyone access again. Nothing is deleted.
+const MAINTENANCE = true, OWNER = "mohamad.kassimi6@gmail.com";
+const authed = () => { const v = localStorage.getItem("authed") || sessionStorage.getItem("authed"); return v && v.includes("@") ? v : null; };
+function lock(email){
+  if (!MAINTENANCE || email === OWNER) return;
+  const o = el("div", "<div><div style='font-size:60px'>🛠️</div><h2>التطبيق تحت الصيانة</h2><p>سيعود قريباً. بياناتك محفوظة.</p></div>", { id:"lock" });
+  o.style.cssText = "position:fixed;inset:0;z-index:200;background:#eaf2ff;display:grid;place-items:center;text-align:center;padding:24px";
+  document.body.append(o);
+}
 function gate(){
   if ($("gate")) return;
   const g = el("div", `<img src="icon-512.png" alt=""><h1>ReclaTrack</h1><b>سجل وتتبع شكاياتك بكل سهولة</b>
@@ -111,7 +119,7 @@ function gate(){
   $("gShow").onchange = e => $("gPass").type = e.target.checked ? "text" : "password";
   $("gGo").onclick = async () => {
     $("gMsg").textContent = "جارٍ الدخول...";
-    try { await window.recla.login($("gMail").value.trim(), $("gPass").value); (($("gKeep").checked) ? localStorage : sessionStorage).setItem("authed","1"); g.remove(); }
+    try { await window.recla.login($("gMail").value.trim(), $("gPass").value); (($("gKeep").checked) ? localStorage : sessionStorage).setItem("authed", $("gMail").value.trim().toLowerCase()); g.remove(); lock(authed()); }
     catch { $("gMsg").textContent = "تعذر الدخول: تحقق من البريد وكلمة المرور والإنترنت"; }
   };
   $("gForgot").onclick = async () => {
@@ -122,6 +130,6 @@ function gate(){
 }
 window.addEventListener("recla-logout", () => { localStorage.removeItem("authed"); sessionStorage.removeItem("authed"); gate(); });
 show("today");
-if (!authed()) gate();
+if (!authed()) gate(); else lock(authed());
 const t = setInterval(() => { if (ready){ clearInterval(t); render(); } }, 200);
 })();
